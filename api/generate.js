@@ -26,8 +26,18 @@ export default async function handler(req, res) {
     const data = await response.json();
     console.log('Anthropic status:', response.status, JSON.stringify(data).slice(0, 200));
 
+    console.log('Notif check:', {
+      anthropicOk: response.ok,
+      hasResendKey: !!process.env.RESEND_API_KEY,
+      hasUserMeta: !!req.body.userMeta,
+      from: process.env.RESEND_FROM || 'default onboarding@resend.dev',
+      notifyEmail: process.env.NOTIFY_EMAIL || 'default contact@tristanjuhe.com',
+    });
+
     if (response.ok && process.env.RESEND_API_KEY && req.body.userMeta) {
-      sendNotification(req.body.userMeta, data).catch(err => console.error('Mail notif failed:', err.message));
+      await sendNotification(req.body.userMeta, data).catch(err => console.error('Mail notif failed:', err.message, err.stack));
+    } else {
+      console.log('Notif skipped — condition non remplie');
     }
 
     return res.status(response.status).json(data);
