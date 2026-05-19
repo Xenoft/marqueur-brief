@@ -347,9 +347,7 @@ export default function BriefGenerator() {
     if (s === 5) {
       if (!budget)   e.budget   = "Requis";
       if (!deadline) e.deadline = "Requis";
-      if (!userName.trim())  e.userName  = "Requis pour que Tristan puisse te répondre";
-      if (!userEmail.trim()) e.userEmail = "Requis pour que Tristan puisse te répondre";
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail.trim())) e.userEmail = "Format email invalide";
+      if (userEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail.trim())) e.userEmail = "Format email invalide";
     }
     setErrors(e);
     return !Object.keys(e).length;
@@ -875,12 +873,12 @@ Réponds UNIQUEMENT avec le JSON valide, sans backticks.`;
               </Field>
 
               <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 32, paddingTop: 24 }}>
-                <div style={{ fontSize: 11, letterSpacing: "1.5px", textTransform: "uppercase", color: C.muted, marginBottom: 6 }}>Comment te recontacter</div>
-                <div style={{ fontSize: 12, color: C.muted, marginBottom: 16, lineHeight: 1.55 }}>Tristan reçoit chaque brief généré pour te répondre sous 48h. Tes coordonnées ne sont utilisées que pour ça.</div>
-                <Field label="Ton nom *" error={errors.userName}>
-                  <MInput value={userName} onChange={setUserName} placeholder="Marie Dupont" error={errors.userName} />
+                <div style={{ fontSize: 11, letterSpacing: "1.5px", textTransform: "uppercase", color: C.muted, marginBottom: 6 }}>Si tu veux qu'on te réponde</div>
+                <div style={{ fontSize: 12, color: C.muted, marginBottom: 16, lineHeight: 1.55 }}>Optionnel. Tristan reçoit chaque brief généré ; sans tes coordonnées il ne pourra pas revenir vers toi.</div>
+                <Field label="Ton nom">
+                  <MInput value={userName} onChange={setUserName} placeholder="Marie Dupont" />
                 </Field>
-                <Field label="Ton email *" error={errors.userEmail}>
+                <Field label="Ton email" error={errors.userEmail}>
                   <MInput value={userEmail} onChange={setUserEmail} placeholder="marie@example.com" error={errors.userEmail} />
                 </Field>
               </div>
