@@ -293,6 +293,8 @@ export default function BriefGenerator() {
   const [budget, setBudget]           = useState("");
   const [deadline, setDeadline]       = useState("");
   const [constraints, setConstraints] = useState("");
+  const [userName, setUserName]       = useState("");
+  const [userEmail, setUserEmail]     = useState("");
 
   useEffect(() => {
     try {
@@ -313,13 +315,15 @@ export default function BriefGenerator() {
       if (d.livrables)    setLivrables(d.livrables);
       if (d.budget)       setBudget(d.budget);
       if (d.deadline)     setDeadline(d.deadline);
+      if (d.userName)     setUserName(d.userName);
+      if (d.userEmail)    setUserEmail(d.userEmail);
     } catch(e) {}
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem("mq_draft", JSON.stringify({ clientName, brandName, projectType, projectDesc, target, targetNeeds, competitors, values, tone, antiPos, inspirations, toAvoid, livrables, budget, deadline, constraints })); }
+    try { localStorage.setItem("mq_draft", JSON.stringify({ clientName, brandName, projectType, projectDesc, target, targetNeeds, competitors, values, tone, antiPos, inspirations, toAvoid, livrables, budget, deadline, constraints, userName, userEmail })); }
     catch(e) {}
-  }, [clientName, brandName, projectType, projectDesc, target, targetNeeds, competitors, values, tone, antiPos, inspirations, toAvoid, livrables, budget, deadline, constraints]);
+  }, [clientName, brandName, projectType, projectDesc, target, targetNeeds, competitors, values, tone, antiPos, inspirations, toAvoid, livrables, budget, deadline, constraints, userName, userEmail]);
 
   const toggleArr  = (arr, set, v) => set(arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
   const toggleOne  = (set, cur, v) => set(cur === v ? "" : v);
@@ -404,7 +408,16 @@ Réponds UNIQUEMENT avec le JSON valide, sans backticks.`;
       const res  = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [{ role: "user", content: prompt }] }),
+        body: JSON.stringify({
+          messages: [{ role: "user", content: prompt }],
+          userMeta: {
+            userName: userName || "",
+            userEmail: userEmail || "",
+            brand: brandName || "",
+            client: clientName || "",
+            raw,
+          },
+        }),
       });
       if (!res.ok) throw new Error(`${res.status}`);
       const data   = await res.json();
@@ -857,6 +870,17 @@ Réponds UNIQUEMENT avec le JSON valide, sans backticks.`;
               <Field label="Contraintes spécifiques">
                 <MTextarea value={constraints} onChange={setConstraints} placeholder="logo existant à conserver, formats obligatoires..." />
               </Field>
+
+              <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 32, paddingTop: 24 }}>
+                <div style={{ fontSize: 11, letterSpacing: "1.5px", textTransform: "uppercase", color: C.muted, marginBottom: 6 }}>Pour qu'on puisse te répondre</div>
+                <div style={{ fontSize: 12, color: C.muted, marginBottom: 16, lineHeight: 1.55 }}>Optionnel mais utile. Tristan reçoit chaque brief généré et peut te recontacter si tu as une question.</div>
+                <Field label="Ton nom (optionnel)">
+                  <MInput value={userName} onChange={setUserName} placeholder="Marie Dupont" />
+                </Field>
+                <Field label="Ton email (optionnel)">
+                  <MInput value={userEmail} onChange={setUserEmail} placeholder="marie@example.com" />
+                </Field>
+              </div>
 
               {errors.api && (
                 <div style={{ background: "#1a0808", border: `1px solid ${C.err}33`, borderRadius: 8, padding: "12px 16px", marginBottom: 16, color: C.err, fontSize: 12 }}>
