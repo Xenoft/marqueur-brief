@@ -276,6 +276,7 @@ export default function BriefGenerator() {
   const [brief, setBrief]     = useState(null);
   const [copied, setCopied]   = useState(false);
   const [errors, setErrors]   = useState({});
+  const [thin, setThin]       = useState(null);
 
   const [clientName, setClientName]   = useState("");
   const [brandName, setBrandName]     = useState("");
@@ -328,16 +329,23 @@ export default function BriefGenerator() {
   const toggleArr  = (arr, set, v) => set(arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v]);
   const toggleOne  = (set, cur, v) => set(cur === v ? "" : v);
 
+  // Nombre de vrais mots (2 lettres ou plus) : filtre les « sg », « fef », « qsdqsd ».
+  const words = str => (str.match(/[a-zà-ÿ]{2,}/gi) || []).filter(w => /[aeiouyàâäéèêëîïôöùûü]/i.test(w)).length;
+  const THIN = "Trop court pour en tirer un brief. Ajoute une phrase concrète.";
+
   function validate(s) {
     const e = {};
     if (s === 0) {
       if (!brandName.trim())   e.brandName   = "Requis";
       if (!projectDesc.trim()) e.projectDesc = "Requis";
+      else if (words(projectDesc) < 4) e.projectDesc = THIN;
       if (!projectType.length) e.projectType = "Sélectionne au moins un type";
     }
     if (s === 1) {
       if (!target.trim())      e.target      = "Requis";
+      else if (words(target) < 2) e.target = THIN;
       if (!targetNeeds.trim()) e.targetNeeds = "Requis";
+      else if (words(targetNeeds) < 3) e.targetNeeds = THIN;
     }
     if (s === 2) {
       if (!values.length) e.values = "Sélectionne au moins une valeur";
@@ -358,6 +366,8 @@ export default function BriefGenerator() {
 
   async function generate() {
     if (!validate(5)) return;
+    // Revalide les étapes précédentes (brouillon restauré, retour arrière).
+    for (const s of [0, 1, 2, 4]) { if (!validate(s)) { setStep(s); window.scrollTo(0,0); return; } }
     const raw = {
       projet:         `${brandName} — ${projectType.join(', ')}. ${projectDesc}`,
       cible:          `${target}. ${targetNeeds}`,
@@ -368,7 +378,7 @@ export default function BriefGenerator() {
       livrables:      livrables.join(', '),
       cadre:          `Budget : ${budget}. Délai : ${deadline}${constraints ? '. ' + constraints : ''}.`,
     };
-    setLoading(true); setErrors({});
+    setLoading(true); setErrors({}); setThin(null);
 
     const prompt = `Tu es un directeur artistique senior chargé de rédiger un brief créatif final à partir d'inputs bruts client.
 
@@ -392,7 +402,14 @@ Inspirations : ${raw.inspirations}
 Livrables : ${raw.livrables}
 Cadre : ${raw.cadre}
 
-JSON attendu avec ces 7 clés exactes :
+RÈGLE DE REFUS (prioritaire) :
+- N'invente jamais un fait, une cible, une valeur ou une référence que le client n'a pas donné.
+- Si les réponses sont du charabia, des tests, des mots sans rapport, ou trop pauvres pour écrire un brief fidèle sans inventer, ne rédige PAS le brief.
+- Dans ce cas, réponds uniquement : {"insuffisant": true, "a_preciser": [...], "raison": "1 phrase simple, en tutoyant, qui dit ce qui manque"}
+- "a_preciser" contient une ou plusieurs de ces valeurs : "projet", "cible", "positionnement", "inspirations", "livrables".
+- Un brief court mais sincère (ex. « logo pour mon food truck de tacos à Lyon ») n'est PAS insuffisant : rédige-le.
+
+Sinon, JSON attendu avec ces 7 clés exactes :
 {
   "projet": "Contexte, enjeu réel et raison d'être du projet. Ce que ce design doit résoudre. 2-3 phrases.",
   "cible": "Portrait précis de la cible, sa tension principale, ce qu'elle cherche sans le trouver. 2 phrases.",
@@ -424,6 +441,14 @@ Réponds UNIQUEMENT avec le JSON valide, sans backticks.`;
       const data   = await res.json();
       const text   = data.content.map(i => i.text || "").join("").trim();
       const parsed = JSON.parse(text.replace(/```json|```/g, "").trim());
+      if (parsed.insuffisant) {
+        const LABELS = { projet: "le projet", cible: "la cible", positionnement: "les valeurs et le ton", inspirations: "les inspirations", livrables: "les livrables" };
+        const STEP_OF = { projet: 0, cible: 1, positionnement: 2, inspirations: 3, livrables: 4 };
+        const champs = (parsed.a_preciser || []).filter(k => LABELS[k]);
+        setThin({ raison: parsed.raison || "", champs, step: champs.length ? Math.min(...champs.map(k => STEP_OF[k])) : 0 });
+        setLoading(false);
+        return;
+      }
       setBrief({ raw, comments: parsed, client: clientName, brand: brandName, date: new Date().toLocaleDateString('fr-FR') });
       try { localStorage.removeItem("mq_draft"); } catch(e) {}
     } catch(err) {
@@ -883,6 +908,19 @@ Réponds UNIQUEMENT avec le JSON valide, sans backticks.`;
                 </Field>
               </div>
 
+              {thin && (
+                <div style={{ background: "#1a1608", border: `1px solid ${C.yellow}55`, borderRadius: 8, padding: "16px", marginBottom: 16, fontSize: 13, lineHeight: 1.5 }}>
+                  <div style={{ fontWeight: 700, color: C.yellow, marginBottom: 6 }}>Pas assez d'éléments pour un brief fiable</div>
+                  <div style={{ color: "#ddd" }}>
+                    {thin.raison || "Tes réponses sont trop vagues : un brief rédigé maintenant inventerait des choses fausses."}
+                    {thin.champs.length > 0 && <> À préciser : {thin.champs.map(k => ({ projet: "le projet", cible: "la cible", positionnement: "les valeurs et le ton", inspirations: "les inspirations", livrables: "les livrables" })[k]).join(", ")}.</>}
+                  </div>
+                  <button onClick={() => { const s = thin.step; setThin(null); setErrors({}); setStep(s); window.scrollTo(0,0); }}
+                    style={{ marginTop: 12, background: "none", border: `1px solid ${C.yellow}`, color: C.yellow, borderRadius: 6, padding: "8px 14px", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                    Compléter mes réponses
+                  </button>
+                </div>
+              )}
               {errors.api && (
                 <div style={{ background: "#1a0808", border: `1px solid ${C.err}33`, borderRadius: 8, padding: "12px 16px", marginBottom: 16, color: C.err, fontSize: 12 }}>
                   {errors.api}

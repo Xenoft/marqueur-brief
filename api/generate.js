@@ -58,6 +58,8 @@ async function sendNotification(meta, claudeResponse) {
     console.error('Parse Claude response failed:', e.message);
   }
 
+  if (parsed.insuffisant) { console.log('Notif skipped — brief refusé (réponses insuffisantes)'); return; }
+
   const subject = `[Marqueur] Brief — ${brand || 'Sans marque'}${userEmail ? ' · ' + userEmail : ''}`;
 
   const html = `
