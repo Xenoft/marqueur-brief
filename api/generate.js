@@ -9,7 +9,7 @@ export default async function handler(req, res) {
   try {
     const body = {
       model: 'claude-haiku-5-5',
-      max_tokens: 1000,
+      max_tokens: 4000,
       messages: req.body.messages,
     };
 
